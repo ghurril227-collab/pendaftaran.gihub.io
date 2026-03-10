@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Pendaftaran Murid Lembenah</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{font-family:Arial;margin:0;background:#eafaf1}
+header{background:#00695c;color:#fff;text-align:center;padding:15px}
+nav{background:#004d40;display:flex;flex-direction:column}
+nav a{color:#fff;padding:10px;text-decoration:none;border-bottom:1px solid #00796b}
+nav a:hover{background:#00796b}
+section{display:none;padding:15px}
+section.active{display:block}
+table{width:100%;border-collapse:collapse;margin-top:10px}
+th,td{border:1px solid #000;padding:6px;text-align:center}
+button{background:#0288d1;color:#fff;border:none;padding:5px 10px;margin:2px;cursor:pointer}
+button:hover{background:#03a9f4}
+#totalSPP{font-weight:bold;color:#c62828;margin-top:10px}
+</style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+<header><h1>Pendaftaran Murid Lembenah</h1></header>
+
+<!-- Login Gmail -->
+<div id="g_id_onload"
+     data-client_id="YOUR_GOOGLE_CLIENT_ID"
+     data-context="signin"
+     data-callback="onSignIn"
+     data-auto_prompt="false"></div>
+<div class="g_id_signin" data-type="standard"></div>
+<div id="userInfo"></div>
+
+<nav id="menu" style="display:none">
+<a href="#" onclick="show('pendaftaran')">Pendaftaran Murid</a>
+<a href="#" onclick="show('data')">Data Murid</a>
+<a href="#" onclick="show('pembayaran')">Pembayaran SPP</a>
+<a href="#" onclick="show('total')">Total Pembayaran</a>
+<a href="#" onclick="show('belum')">Belum Membayar</a>
+<a href="#" onclick="show('tidak')">Tidak Hadir</a>
+</nav>
+
+<section id="pendaftaran" class="active">
+<h2>Pendaftaran Murid</h2>
+<form id="formDaftar">
+ID:<br><input id="id" required><br>
+Nama:<br><input id="nama" required><br>
+Tanggal Lahir:<br><input type="date" id="tgl" required><br>
+Alamat:<br><textarea id="alamat" required></textarea><br>
+<button>Daftar</button>
+</form>
+</section>
+
+<section id="data"><h2>Data Murid</h2>
+<table id="tblMurid"><tr><th>ID</th><th>Nama</th><th>Lahir</th><th>Alamat</th><th>Status Bayar</th><th>Berlaku</th><th>Hadir</th><th>Aksi</th></tr></table>
+</section>
+
+<section id="pembayaran"><h2>Pembayaran SPP</h2>
+<form id="formBayar">
+ID Murid:<br><input id="idBayar" required><br>
+Jumlah (Rp):<br><input type="number" id="jumlah" required><br>
+<button>Bayar</button>
+</form>
+<div id="statusBayar"></div>
+</section>
+
+<section id="total"><h2>Total Pembayaran</h2><div id="totalSPP">Rp 0</div></section>
+<section id="belum"><h2>Murid Belum Bayar</h2><table id="tblBelum"><tr><th>ID</th><th>Nama</th></tr></table></section>
+<section id="tidak"><h2>Murid Tidak Hadir</h2><table id="tblTidak"><tr><th>ID</th><th>Nama</th></tr></table></section>
+
+<script>
+let murid=JSON.parse(localStorage.getItem("muridList")||"[]"),total=parseInt(localStorage.getItem("totalSPP")||"0");
+function show(id){document.querySelectorAll("section").forEach(s=>s.classList.remove("active"));document.getElementById(id).classList.add("active");}
+function save(){localStorage.setItem("muridList",JSON.stringify(murid));localStorage.setItem("totalSPP",total);}
+document.getElementById("formDaftar").onsubmit=e=>{
+e.preventDefault();
+murid.push({id:id.value,nama:nama.value,tgl:tgl.value,alamat:alamat.value,bayar:false,tglBayar:null,hadir:true});
+update();save();e.target.reset();
+};
+function update(){
+let t=document.getElementById("tblMurid");
+t.innerHTML="<tr><th>ID</th><th>Nama</th><th>Lahir</th><th>Alamat</th><th>Status Bayar</th><th>Berlaku</th><th>Hadir</th><th>Aksi</th></tr>";
+murid.forEach((m,i)=>{
+let berlaku=m.tglBayar?new Date(new Date(m.tglBayar).setMonth(new Date(m.tglBayar).getMonth()+1)).toLocaleDateString():"-";
+t.innerHTML+=`<tr><td>${m.id}</td><td>${m.nama}</td><td>${m.tgl}</td><td>${m.alamat}</td><td>${m.bayar?"Sudah":"Belum"}</td><td>${berlaku}</td><td>${m.hadir?"Hadir":"Tidak"}</td><td><button onclick="setHadir(${i},true)">Hadir</button><button onclick="setHadir(${i},false)">Tidak</button></td></tr>`;
+});
+updateBelum();updateTidak();
+}
+function setHadir(i,s){murid[i].hadir=s;update();save();}
+function updateBelum(){
+let t=document.getElementById("tblBelum");t.innerHTML="<tr><th>ID</th><th>Nama</th></tr>";
+murid.filter(m=>!m.bayar).forEach(m=>t.innerHTML+=`<tr><td>${m.id}</td><td>${m.nama}</td></tr>`);
+}
+function updateTidak(){
+let t=document.getElementById("tblTidak");t.innerHTML="<tr><th>ID</th><th>Nama</th></tr>";
+murid.filter(m=>!m.hadir).forEach(m=>t.innerHTML+=`<tr><td>${m.id}</td><td>${m.nama}</td></tr>`);
+}
+document.getElementById("formBayar").onsubmit=e=>{
+e.preventDefault();
+let idB=idBayar.value,j=parseInt(jumlah.value),m=murid.find(x=>x.id===idB);
+if(m){m.bayar=true;m.tglBayar=new Date();total+=j;statusBayar.innerText=`Pembayaran Rp${j} untuk ${m.nama} berhasil`;document.getElementById("totalSPP").innerText="Rp "+total;update();save();}
+else statusBayar.innerText="ID tidak ditemukan";
+e.target.reset();
+};
+update();document.getElementById("totalSPP").innerText="Rp "+total;
+
+// Google Sign-In callback
+function onSignIn(response){
+document.getElementById("userInfo").innerText="Login Gmail berhasil";
+document.getElementById("menu").style.display="flex";
+}
+</script>
+</body>
+</html>
